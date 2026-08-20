@@ -37,10 +37,13 @@
       <span> <a href="#!">Find your account and log in.</a></span>
     </div>
 
-    <input class="form-input" id="username" type="text" placeholder="Mobile number, username or email">
-    <input class="form-input" id="password" type="password" placeholder="Password">
+    <!-- ROTEM15: טופס ההתחברות הועבר לשליחה קלאסית ב-POST לשרת, כדי שכפתור ההתחברות יעבוד גם בלי לוגיקת fetch מורכבת בצד הלקוח. -->
+    <form id="loginForm" action="/login-form" method="POST">
+      <input class="form-input" id="username" name="username" type="text" placeholder="Email">
+      <input class="form-input" id="password" name="password" type="password" placeholder="Password">
 
-    <button class="btn-login" onclick="handleLogin()">Log in</button>
+      <button type="submit" class="btn-login">Log in</button>
+    </form>
 
     <p class="forgot">Forgot password?</p>
 
