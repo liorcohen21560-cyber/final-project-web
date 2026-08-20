@@ -1,0 +1,3 @@
+# ROTEM32: מניעת העלאת סודות וקבצים כבדים ל-git - .env מכיל קרדנציאלס אמיתיים (MONGO_URI, GIPHY, FB_ACCESS_TOKEN) ו-node_modules מיותרים לצפייה.
+node_modules/
+.env

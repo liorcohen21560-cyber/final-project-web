@@ -188,10 +188,20 @@ function updateMediaFilter(mediaTypes) {
     applyFilters();
 }
 
+// ROTEM31: מחיקת פוסט גם בצד השרת (POST /api/posts/delete) לפי ה-serverId שנשמר מהפיד, כדי שהפרונט של main יישאר מסונכרן עם ה-backend.
 function deletePostById(deleteId) {
+    const targetPost = allPostsData.find(post => post.id === deleteId);
     allPostsData = allPostsData.filter(post => post.id !== deleteId);
     closePopupComment(null, true)
     renderPosts(allPostsData);
+
+    if (targetPost && targetPost.serverId) {
+        fetch('/api/posts/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ postId: targetPost.serverId })
+        }).catch(err => console.error("Failed to delete post on server:", err));
+    }
 }
 
 
@@ -469,4 +479,83 @@ function renderPosts(postsData) {
     });
 }
 
-renderPosts(allPostsData);
+// ROTEM23: טעינת פוסטים ב-Ajax/async מול /api/posts עם הגנה בסיסית: פוסט שבור אחד לא מפיל את כל הפיד.
+function normalizePost(apiPost, index) {
+    // ROTEM24: חיזוק בניית פוסט בצד הלקוח עם ערכי ברירת מחדל, קידוד נתיבי מדיה ואתחול תקין של הנתונים שמגיעים מה-API.
+    const username = apiPost.username || 'demo_user';
+    const mediaType = apiPost.post_type || 'text';
+    const rawContent = apiPost.post_content || '';
+    const timeAgoRaw = String(apiPost.upload_time || '1m').replace('•', '').trim();
+    const timeAgo = /^[0-9]+[smhdw]$/.test(timeAgoRaw) ? timeAgoRaw : '1m';
+    return {
+        id: 1000 + index,
+        serverId: apiPost._id || null,
+        authors: [username],
+        isVerified: false,
+        timeAgo: timeAgo,
+        subHeader: apiPost.caption || '',
+        mediaType: mediaType,
+        mediaSource: (mediaType === 'image' || mediaType === 'video') ? encodeURI(rawContent) : rawContent,
+        audioSource: null,
+        hasMuteButton: false,
+        stats: {
+            likes: apiPost.like_count || '0',
+            comments: apiPost.comment_count != null ? apiPost.comment_count : 0,
+            shares: apiPost.repost_count != null ? apiPost.repost_count : 0
+        },
+        likedByUsers: Array.isArray(apiPost.liked_by_usernames) ? apiPost.liked_by_usernames : [],
+        caption: apiPost.caption || '',
+        isSuggested: false
+    };
+}
+
+function loadPostsFromApi() {
+    fetch('/api/posts')
+        .then(response => response.json())
+        .then(postsArray => {
+            if (!Array.isArray(postsArray)) return;
+
+            const mappedPosts = [];
+            postsArray.forEach((postData, index) => {
+                try {
+                    mappedPosts.push(normalizePost(postData, index + 1));
+                } catch (error) {
+                    console.error("Failed to build post:", postData && postData._id, error);
+                }
+            });
+
+            if (mappedPosts.length > 0) {
+                allPostsData = mappedPosts;
+                renderPosts(allPostsData);
+            }
+        })
+        .catch(err => {
+            console.error("Failed to load posts from API, showing static demo data:", err);
+            renderPosts(allPostsData);
+        });
+}
+
+// ROTEM25: ציור Canvas פשוט עם נתוני פעילות לדוגמה, כדי להציג שימוש ממשי ב-Canvas ולא רק תגית ריקה ב-HTML.
+function drawDemoCanvas() {
+    const canvas = document.getElementById('demoCanvas');
+    if (!canvas || !canvas.getContext) return;
+
+    const ctx = canvas.getContext('2d');
+    const bars = [80, 45, 95, 60];
+    const labels = ['לייקים', 'תגובות', 'פוסטים', 'קבוצות'];
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '14px Arial';
+    ctx.fillStyle = '#262626';
+
+    bars.forEach((barHeight, index) => {
+        const x = 35 + index * 90;
+        ctx.fillStyle = '#0095f6';
+        ctx.fillRect(x, 105 - barHeight, 48, barHeight);
+        ctx.fillStyle = '#262626';
+        ctx.fillText(labels[index], x, 118);
+    });
+}
+
+drawDemoCanvas();
+loadPostsFromApi();
